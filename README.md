@@ -6,6 +6,6 @@ While legacy MSS models tend to have audible artifacts, stem cross-bleed, and po
 MSS+ bridges the quality gap between State-Of-The-Art and legacy models by fixing those issues that plague legacy MSS models, while still maintaining the magnitudes lighter computational requirements.
 The result is an MSS model that is as good as State-Of-The-Art models while being as light and fast as a legacy MSS model, achieving the best of both worlds.
 
-A Jupyter notebook is provided that contains the entire pipeline from initialization, dataset prep, to training and evaluation, with clear labelling. 
+A Jupyter notebook is provided that contains the entire pipeline from initialization, dataset prep, to training and evaluation, with clear labeling. 
 To set manual datapaths, check relevant variables with placeholder text in cells of the relevant section(s).
 To run, first install dependencies from the "environment.yaml" file.
