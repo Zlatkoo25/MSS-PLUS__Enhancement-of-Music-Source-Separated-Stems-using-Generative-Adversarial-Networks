@@ -1,4 +1,4 @@
-MSS+: Enhancement of Music Source Separated Stems using Generative Adversarial Networks
+## MSS+: Enhancement of Music Source Separated Stems using Generative Adversarial Networks
 
 This project focuses on enhancing degraded vocal stems produced by legacy music source separation (MSS) systems (ie. Spleeter, OpenUnmix) using a U-Net style GAN as a post-processing add-on. 
 
