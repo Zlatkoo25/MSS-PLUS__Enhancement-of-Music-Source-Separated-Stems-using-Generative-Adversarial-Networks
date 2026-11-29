@@ -1,0 +1,125 @@
+# MSS+ — configuration that reproduces the thesis notebook (legacy/MSS+_original.ipynb).
+#
+# Every value below was taken from the notebook. Behavioural quirks of that notebook
+# are kept on purpose; each has an opt-in correction that `configs/fixed.yaml` turns on
+# (docs/KNOWN_ISSUES.md). Where the paper describes a different setting (training
+# length, LR schedule, offline pre-processing), see docs/PAPER_VS_CODE.md.
+
+seed: 42
+device: auto              # auto | cuda | cpu | cuda:1
+cudnn_benchmark: true     # thesis (non-deterministic kernels)
+deterministic: false
+output_dir: runs/thesis   # each stage writes to <output_dir>/<stage>/
+
+audio:
+  sample_rate: 44100
+  n_fft: 2048
+  hop_length: 512
+
+data:
+  clean_dir: data/musdb18hq_vocals/train/clean        # MUSDB18-HQ train vocals (100 tracks)
+  separated_dir: data/musdb18hq_vocals/train/spleeter # Spleeter 2stems estimates of the same tracks
+  pattern: "*_vocals.wav"
+  crop_seconds: 5.0
+  eval_stride_seconds: 2.5
+  train_crops_per_file: 4         # random crops per track per epoch
+  split:
+    method: random                # thesis: 70/10/20 random split of the train folder
+    seed: 42
+    fractions: [0.7, 0.1, 0.2]
+    files:                        # used when method: files
+      train: splits/musdb18hq_train.txt
+      val: splits/musdb18hq_valid.txt
+  batch_size: 4
+  num_workers: 0
+  pin_memory: true
+
+augment:
+  enabled: true
+  device: cpu                     # thesis ran it on cuda (distributionally identical)
+  apply_prob: 0.8                 # with prob 0.2 the input is left unaugmented
+  target_db: -12.0
+  gain:      {prob: 0.6, db: [-6, 6]}
+  peak_eq:   {prob: 0.5, count: [1, 2], centers: [150, 500, 1500, 5000, 8000, 12000], jitter_hz: 100, gain_db: [-3, 3], q: [2, 10]}
+  highpass:  {prob: 0.3, cutoff_hz: [100, 300], q: [1, 3]}
+  lowpass:   {prob: 0.4, cutoff_hz: [2500, 7000], q: [1, 3]}
+  filter_design: butter10         # thesis: 10th-order Butterworth, sampled Q ignored | biquad
+  reverb:    {prob: 0.3, mode: legacy, decay_time: 0.4, ir_length: 2049, wet: 0.3, resample_ir: false}
+  delay:     {prob: 0.3, max_delay_ms: [10, 100], wet: 0.2}
+  downsample:    {prob: 0.0, rate: [0.9, 1.15]}      # present but disabled in the thesis
+  spectral_mask: {prob: 0.0, cutoff_hz: [4000, 11000]} # present but unused in the thesis
+  noise:     {prob: 0.6, snr_db: 25}
+
+model:
+  generator:
+    depth: 4
+    channels: [16, 32, 64, 128, 256]
+    ksize: 3
+    num_tfc: 4
+    use_weight_norm: true
+    use_freq_encoding: false
+    f_dim: 1025
+  discriminator:
+    num_scales: 4
+    use_spectral_norm: false
+
+reconstruction_loss:              # multi-resolution STFT loss
+  fft_sizes: [1024, 2048, 4096, 8192]
+  hop_sizes: [256, 512, 1024, 2048]
+  win_lengths: [1024, 2048, 4096, 8192]
+  window: hamming_window
+
+stage1:                           # generator-only pre-training
+  epochs: 30
+  lr: 5.0e-5
+  betas: [0.5, 0.999]
+  grad_clip: 1.0
+  lsd_alpha: 0.0                  # thesis value: the LSD term is defined but switched off
+  lsd: {n_fft: 8192, hop_length: 2048, win_length: 8192}
+  target_stft_roundtrip: true     # thesis: target is passed through STFT->ISTFT before the loss
+  lr_scheduler: null              # notebook: none. e.g. {type: step, step_size: 100, gamma: 0.5}
+  save_every: 5
+  gpu_memory_fraction: 0.85
+  resume: null
+
+stage2:                           # adversarial fine-tuning
+  epochs: 30
+  init_from: null                 # path to the stage-1 checkpoint (required unless resuming)
+  lr_g: 1.0e-5
+  lr_d: 5.0e-5
+  betas: [0.5, 0.999]
+  n_critic: 2                     # discriminator updates per generator update
+  grad_clip: 1.0
+  weights: {reconstruction: 0.3, adversarial: 1.0, feature: 5.0}
+  use_amp: false
+  lr_scheduler: null              # notebook: none. Paper: step decay every 100 epochs (gamma not reported)
+  save_every: 2
+  gpu_memory_fraction: 1.0
+  resume: null
+
+validation:                       # not in the thesis; read-only, does not alter training
+  every: 1                        # epochs; 0 disables
+  max_batches: null
+
+inference:
+  chunk_seconds: 5.0
+  stride_seconds: 2.5
+  overlap_add: legacy             # thesis: flat averaging, ISTFT without length | hann
+  normalize_input: none           # thesis: none (training inputs were peak-normalised) | peak
+  silence_gate:                   # non-learned post-processing gate computed from the input
+    enabled: true
+    frame_size: 1024
+    hop_size: 256
+    silence_db: -55.0
+    full_db: -35.0
+    smoothing: 50
+  match_rms: true                 # rescale output to the input's RMS
+  output_subtype: PCM_16
+
+evaluation:
+  sample_rate: 44100
+  lsd: {n_fft: 1024, hop_length: 512}   # values passed in the thesis evaluation cell
+  lsd_high_cutoff_hz: 11000             # NEW: LSD restricted to bins above this (Spleeter 2stems cuts at ~11 kHz)
+  fad: {enabled: true, chunk_seconds: 5.0, overlap: 0.25}
+  bsseval: false                        # NEW (optional): museval BSS-Eval v4 SDR, framewise median
+  bootstrap: {n_resamples: 10000, ci: 0.95, seed: 0}
