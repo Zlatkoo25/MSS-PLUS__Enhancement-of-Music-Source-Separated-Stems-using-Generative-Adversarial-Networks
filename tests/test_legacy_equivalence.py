@@ -11,7 +11,7 @@ from mssplus.config import load_config
 from mssplus.data.augment import StemAugmentor
 from mssplus.data.dataset import list_pairs, select_split
 from mssplus.evaluation.metrics import log_spectral_distance, si_sdr, snr
-from mssplus.losses import LSDLoss, MultiResolutionSTFTLoss, discriminator_loss, feature_matching_loss
+from mssplus.losses import MultiResolutionSTFTLoss, discriminator_loss, feature_matching_loss
 from mssplus.models.checkpoint import convert_legacy_state_dict, is_legacy_state_dict
 from mssplus.models.discriminator import MultiScaleDiscriminator
 from mssplus.models.generator import Unet2d
@@ -68,7 +68,6 @@ def test_losses_match(legacy):
     except Exception:
         pytest.skip("legacy MR-STFT loss uses return_complex=False, unsupported by this torch")
     assert MultiResolutionSTFTLoss()(x, y).item() == pytest.approx(ref.item(), rel=1e-5)
-    assert LSDLoss()(x, y).item() == pytest.approx(legacy["LSDLoss"]()(x, y).item(), rel=1e-5)
 
 
 def test_augmentor_reproduces_notebook(legacy):

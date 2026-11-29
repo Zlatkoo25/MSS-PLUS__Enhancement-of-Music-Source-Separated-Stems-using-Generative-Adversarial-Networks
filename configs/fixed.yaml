@@ -7,7 +7,7 @@ output_dir: runs/fixed
 
 data:
   split:
-    method: files                 # official MUSDB18 train (86) / valid (14) lists
+    method: files                 # official MUSDB18 train (86) / valid (14) songs, each with all its pitch copies
 
 augment:
   filter_design: biquad           # honour the sampled Q

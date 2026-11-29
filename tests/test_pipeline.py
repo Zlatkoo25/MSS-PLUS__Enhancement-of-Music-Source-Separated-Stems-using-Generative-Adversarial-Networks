@@ -96,3 +96,36 @@ def test_lr_scheduler_and_depth3(synthetic_musdb, tmp_path):
     rows = list(csv.DictReader(open(tmp_path / "runs" / "stage1" / "history.csv")))
     assert float(rows[1]["lr"]) == pytest.approx(0.5 * float(rows[0]["lr"]))
     assert load_checkpoint(tmp_path / "runs" / "stage1" / "checkpoints" / "last.pth")["scheduler_G"] is not None
+
+
+def test_expand_dataset(synthetic_musdb, tmp_path):
+    import numpy as np
+    import soundfile as sf
+    from mssplus.data.dataset import list_pairs, select_split
+    from mssplus.tools.expand_dataset import main as expand, pitch_shift_naive
+
+    # pitch shift: +12 semitones halves the length and doubles the frequency
+    t = np.arange(SR) / SR
+    y = pitch_shift_naive(np.sin(2 * np.pi * 440 * t)[:, None], 12)
+    assert abs(len(y) - SR // 2) <= 1
+    spec = np.abs(np.fft.rfft(y[:, 0]))
+    assert abs(np.argmax(spec) * SR / len(y) - 880) < 5
+
+    clean, sep, names = synthetic_musdb
+    # add a 2 s silent gap to one clean/separated pair to exercise trimming
+    c, _ = sf.read(clean / f"{names[0]}_vocals.wav"); s, _ = sf.read(sep / f"{names[0]}_vocals.wav")
+    gap = np.zeros((2 * SR, 2))
+    sf.write(clean / f"{names[0]}_vocals.wav", np.concatenate([c, gap, c]), SR, subtype="FLOAT")
+    sf.write(sep / f"{names[0]}_vocals.wav", np.concatenate([s, gap + 1e-3, s]), SR, subtype="FLOAT")
+
+    out = tmp_path / "expanded"
+    expand(["--clean", str(clean), "--separated", str(sep), "--out", str(out), "--trim-silence"])
+    pairs = list_pairs(out / "clean", out / "sep")
+    assert len(pairs) == 6 * 5
+    a, _ = sf.read(out / "clean" / f"{names[0]}_vocals.wav")
+    b, _ = sf.read(out / "sep" / f"{names[0]}_vocals.wav")
+    assert len(a) == len(b) and len(a) < 6 * SR - SR  # most of the gap removed, pair still aligned
+    tr = select_split(pairs, "train", group_variants=True, fractions=(0.5, 0.34, 0.16))
+    va = select_split(pairs, "val", group_variants=True, fractions=(0.5, 0.34, 0.16))
+    base = lambda L: {p.name.split("__pitch")[0].replace("_vocals.wav", "") for p, _ in L}
+    assert not (base(tr) & base(va)) and len(tr) % 5 == 0

@@ -17,16 +17,19 @@ audio:
   hop_length: 512
 
 data:
-  clean_dir: data/musdb18hq_vocals/train/clean        # MUSDB18-HQ train vocals (100 tracks)
-  separated_dir: data/musdb18hq_vocals/train/spleeter # Spleeter 2stems estimates of the same tracks
+  # MUSDB18-HQ train vocals + Spleeter 2stems estimates, expanded offline with
+  # `mssplus-expand-dataset` (original + ±1, ±2 semitone copies: 100 -> 500 pairs)
+  clean_dir: data/musdb18hq_vocals/train_expanded/clean
+  separated_dir: data/musdb18hq_vocals/train_expanded/spleeter
   pattern: "*_vocals.wav"
   crop_seconds: 5.0
   eval_stride_seconds: 2.5
   train_crops_per_file: 4         # random crops per track per epoch
   split:
-    method: random                # thesis: 70/10/20 random split of the train folder
+    method: random                # thesis: 70/10/20 random split of the files in clean_dir
     seed: 42
     fractions: [0.7, 0.1, 0.2]
+    group_variants: false         # thesis: split by file, so pitch copies of a song can straddle train/val
     files:                        # used when method: files
       train: splits/musdb18hq_train.txt
       val: splits/musdb18hq_valid.txt
@@ -46,8 +49,6 @@ augment:
   filter_design: butter10         # thesis: 10th-order Butterworth, sampled Q ignored | biquad
   reverb:    {prob: 0.3, mode: legacy, decay_time: 0.4, ir_length: 2049, wet: 0.3, resample_ir: false}
   delay:     {prob: 0.3, max_delay_ms: [10, 100], wet: 0.2}
-  downsample:    {prob: 0.0, rate: [0.9, 1.15]}      # present but disabled in the thesis
-  spectral_mask: {prob: 0.0, cutoff_hz: [4000, 11000]} # present but unused in the thesis
   noise:     {prob: 0.6, snr_db: 25}
 
 model:
@@ -57,11 +58,8 @@ model:
     ksize: 3
     num_tfc: 4
     use_weight_norm: true
-    use_freq_encoding: false
-    f_dim: 1025
   discriminator:
     num_scales: 4
-    use_spectral_norm: false
 
 reconstruction_loss:              # multi-resolution STFT loss
   fft_sizes: [1024, 2048, 4096, 8192]
@@ -74,8 +72,6 @@ stage1:                           # generator-only pre-training
   lr: 5.0e-5
   betas: [0.5, 0.999]
   grad_clip: 1.0
-  lsd_alpha: 0.0                  # thesis value: the LSD term is defined but switched off
-  lsd: {n_fft: 8192, hop_length: 2048, win_length: 8192}
   target_stft_roundtrip: true     # thesis: target is passed through STFT->ISTFT before the loss
   lr_scheduler: null              # notebook: none. e.g. {type: step, step_size: 100, gamma: 0.5}
   save_every: 5
@@ -91,7 +87,6 @@ stage2:                           # adversarial fine-tuning
   n_critic: 2                     # discriminator updates per generator update
   grad_clip: 1.0
   weights: {reconstruction: 0.3, adversarial: 1.0, feature: 5.0}
-  use_amp: false
   lr_scheduler: null              # notebook: none. Paper: step decay every 100 epochs (gamma not reported)
   save_every: 2
   gpu_memory_fraction: 1.0

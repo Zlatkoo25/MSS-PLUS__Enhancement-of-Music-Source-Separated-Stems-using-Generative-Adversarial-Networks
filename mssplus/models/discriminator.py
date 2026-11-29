@@ -10,13 +10,13 @@ import torch
 import torch.nn as nn
 import torch.nn.functional as F
 from torch.nn import AvgPool1d, Conv1d
-from torch.nn.utils.parametrizations import spectral_norm, weight_norm
+from torch.nn.utils.parametrizations import weight_norm
 
 
 class MelganDiscriminator(nn.Module):
-    def __init__(self, use_spectral_norm: bool = False):
+    def __init__(self):
         super().__init__()
-        norm_f = spectral_norm if use_spectral_norm else weight_norm
+        norm_f = weight_norm
         self.convs = nn.ModuleList(
             [
                 norm_f(Conv1d(1, 16, 30, 1, padding="same")),
@@ -42,9 +42,9 @@ class MelganDiscriminator(nn.Module):
 class MultiScaleDiscriminator(nn.Module):
     """``num_scales`` discriminators; scale i>0 sees the signal average-pooled (k=8, s=4) i times."""
 
-    def __init__(self, num_scales: int = 4, use_spectral_norm: bool = False):
+    def __init__(self, num_scales: int = 4):
         super().__init__()
-        self.discriminators = nn.ModuleList([MelganDiscriminator(use_spectral_norm) for _ in range(num_scales)])
+        self.discriminators = nn.ModuleList([MelganDiscriminator() for _ in range(num_scales)])
         self.meanpools = nn.ModuleList([AvgPool1d(kernel_size=8, stride=4) for _ in range(num_scales - 1)])
 
     def forward(self, y: torch.Tensor, y_hat: torch.Tensor):
@@ -64,6 +64,4 @@ class MultiScaleDiscriminator(nn.Module):
 
 def build_discriminator(cfg: dict | None = None) -> MultiScaleDiscriminator:
     cfg = dict(cfg or {})
-    return MultiScaleDiscriminator(
-        num_scales=cfg.get("num_scales", 4), use_spectral_norm=cfg.get("use_spectral_norm", False)
-    )
+    return MultiScaleDiscriminator(num_scales=cfg.get("num_scales", 4))
