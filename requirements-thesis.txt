@@ -1,0 +1,18 @@
+# Exact versions of the packages MSS+ uses, as installed in the thesis environment
+# (Windows 11, Python 3.10.16, CUDA 12.8). Everything else in the original
+# `rnn` conda export (TensorFlow, Keras, transformers, ...) was not used by MSS+.
+torch==2.7.1+cu128
+torchaudio==2.7.1+cu128
+numpy==1.23.4
+scipy==1.10.1
+librosa==0.11.0
+soundfile==0.13.1
+matplotlib==3.10.3
+tqdm==4.67.1
+torchvggish==0.2
+resampy==0.2.2
+museval==0.4.1
+musdb==0.4.2
+spleeter==2.4.0
+demucs==4.0.1
+tensorflow==2.9.3

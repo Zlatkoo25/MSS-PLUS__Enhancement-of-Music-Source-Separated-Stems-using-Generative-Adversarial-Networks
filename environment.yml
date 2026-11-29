@@ -1,0 +1,29 @@
+# Training / inference / evaluation environment (Linux, macOS, Windows).
+#   conda env create -f environment.yml && conda activate mssplus && pip install -e .
+# The extra index gives CUDA 12.8 wheels (thesis setup). For CPU-only machines use
+# https://download.pytorch.org/whl/cpu instead. The separators (Spleeter, Demucs)
+# live in envs/separation.yml because Spleeter pins TensorFlow 2.9.
+name: mssplus
+channels:
+  - conda-forge
+dependencies:
+  - python=3.10
+  - pip
+  - ffmpeg
+  - libsndfile
+  - pip:
+      - --extra-index-url https://download.pytorch.org/whl/cu128
+      - torch==2.7.1
+      - torchaudio==2.7.1
+      - numpy==1.23.4
+      - scipy==1.10.1
+      - soundfile==0.13.1
+      - pyyaml==6.0.2
+      - tqdm==4.67.1
+      - librosa==0.11.0
+      - matplotlib==3.10.3
+      - torchvggish==0.2
+      - resampy==0.2.2
+      - museval==0.4.1
+      - musdb==0.4.2
+      - pytest

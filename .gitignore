@@ -1,23 +1,28 @@
 __pycache__/
-*.pyc
-*.pyo
-*.pyd
+*.py[cod]
+*.egg-info/
+build/
+dist/
 .env
 .venv/
 venv/
+.ipynb_checkpoints/
+.pytest_cache/
 
-Checkpoints/
+# data, runs and weights (released separately)
+data/
+runs/
+outputs/
+results/
+checkpoints/*.pth
 *.pt
 *.pth
 *.ckpt
 *.onnx
-
 logs/
-runs/
 wandb/
 
 .vscode/
 .idea/
-
 .DS_Store
 Thumbs.db
