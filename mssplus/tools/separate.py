@@ -9,7 +9,7 @@ Run in the separation environment (``envs/separation.yml``; Spleeter needs Tenso
     # baselines / other inputs evaluated in the paper (Table 2)
     mssplus-separate --musdb-root $R --subset test --model demucs --name htdemucs    --out $D/test/htdemucs
     mssplus-separate --musdb-root $R --subset test --model demucs --name mdx_extra_q --out $D/test/mdx_extra_q
-    mssplus-separate --musdb-root $R --subset test --model openunmix --name umxhq     --out $D/test/openunmix
+    mssplus-separate --musdb-root $R --subset test --model openunmix                 --out $D/test/openunmix
 
 Each mixture ``<root>/<subset>/<track>/mixture.wav`` produces ``<out>/<track>_vocals.wav``
 (16-bit WAV, 44.1 kHz). Tools are run with their CLI defaults:
@@ -17,7 +17,8 @@ Each mixture ``<root>/<subset>/<track>/mixture.wav`` produces ``<out>/<track>_vo
 * Spleeter 2.4: ``spleeter:2stems`` (model bandwidth ~11 kHz).
 * Demucs 4.0.1: shifts=1, overlap=0.25; the random time shift is seeded per track with ``--seed``.
   ``mdx_extra_q`` additionally needs ``pip install diffq``.
-* Open-Unmix (``openunmix`` package): ``umxhq`` by default, niter=1, ``--name`` selects another model.
+* Open-Unmix (``openunmix`` 1.3.0): its default model ``umxl`` (as used in the paper), niter=1;
+  ``--name`` selects another model.
 """
 from __future__ import annotations
 
@@ -54,7 +55,7 @@ def run_demucs(mixtures: dict[str, Path], out: Path, name: str = "htdemucs", see
             print(f"{name}: {track}")
 
 
-def run_openunmix(mixtures: dict[str, Path], out: Path, name: str = "umxhq") -> None:
+def run_openunmix(mixtures: dict[str, Path], out: Path, name: str = "umxl") -> None:
     import soundfile as sf
     import torch
     from openunmix import predict
@@ -68,7 +69,7 @@ def run_openunmix(mixtures: dict[str, Path], out: Path, name: str = "umxhq") -> 
         print(f"{name}: {track}")
 
 
-DEFAULT_NAMES = {"spleeter": "spleeter:2stems", "demucs": "htdemucs", "openunmix": "umxhq"}
+DEFAULT_NAMES = {"spleeter": "spleeter:2stems", "demucs": "htdemucs", "openunmix": "umxl"}
 
 
 def main(argv=None) -> None:

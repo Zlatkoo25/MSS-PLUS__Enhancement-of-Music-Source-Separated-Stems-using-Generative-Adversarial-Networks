@@ -45,8 +45,19 @@ mssplus-separate --musdb-root $R --subset test  --model spleeter --out $D/test/s
 mssplus-separate --musdb-root $R --subset test  --model demucs --name htdemucs --out $D/test/htdemucs    # benchmark
 # further inputs/baselines in the paper's Table 2
 mssplus-separate --musdb-root $R --subset test  --model demucs --name mdx_extra_q --out $D/test/mdx_extra_q   # needs `pip install diffq`
-mssplus-separate --musdb-root $R --subset test  --model openunmix --name umxhq   --out $D/test/openunmix
+mssplus-separate --musdb-root $R --subset test  --model openunmix                --out $D/test/openunmix      # umxl
 conda activate mssplus
+```
+
+Then expand the training set offline, as in the paper (original + ±1, ±2 semitone copies;
+100 → 500 pairs). The thesis used its own script; `mssplus-expand-dataset` reconstructs it from the
+paper's description (resampling-based "naive" pitch shift, applied identically to each clean stem
+and its Spleeter estimate):
+
+```bash
+mssplus-expand-dataset --clean $D/train/clean --separated $D/train/spleeter --out $D/train_expanded
+# the paper also removed long silences; parameters were not reported, so this is optional:
+#   ... --trim-silence --silence-db -50 --min-silence 1.0
 ```
 
 Resulting layout:
@@ -54,6 +65,7 @@ Resulting layout:
 ```
 data/musdb18hq_vocals/
 ├── train/{clean,spleeter}/<track>_vocals.wav     100 tracks
+├── train_expanded/{clean,spleeter}/…            500 pairs (training input)
 └── test/{clean,spleeter,htdemucs}/<track>_vocals.wav  50 tracks
 ```
 

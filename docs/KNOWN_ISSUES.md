@@ -30,12 +30,11 @@ pre-processing) are listed separately in [PAPER_VS_CODE.md](PAPER_VS_CODE.md).
 | A7 | `STFTLoss` called `window.to(x.get_device())`, which fails on CPU; `LSDLoss` used a global `device`; `enhance_audio_stft` hard-coded CUDA | Device-agnostic |
 | A8 | `torch.pi` overwritten globally; `weight_norm` monkey-patched through `global` in `Unet2d.__init__`; encoder skip connections cached on `self` between calls | Removed |
 | A9 | `torch.cuda.empty_cache()` + `gc.collect()` every step; `CUDA_LAUNCH_BLOCKING=1` set after CUDA init | Removed (they only slowed training) |
-| A10 | One `GradScaler` shared by G and D and updated three times per step | Separate scalers. No effect: AMP was off in the thesis |
-| A11 | Stage-1 LSD term compared `[B, F, T]` with `[B, 1, F, T]`, broadcasting every enhanced item against every target | Shapes fixed. No effect: `lsd_alpha` was 0 |
+| A10 | Switched-off or unused code: mixed precision (AMP off), a stage-1 LSD loss with weight 0 (which also broadcast `[B, F, T]` against `[B, 1, F, T]`), frequency-position encoding (disabled), spectral-norm option, downsampling and spectral-mask augmentations (probability 0), a broken `time_stretch`, an output-resize fallback that never triggers | Removed; none of it affected training or inference |
 | A12 | Deprecated APIs: `torch.nn.utils.weight_norm`, `stft(return_complex=False)`, `torchaudio.load/info` (removed in torchaudio 2.9) | `parametrizations.weight_norm` (old checkpoints converted on load), complex STFT, `soundfile` I/O. Verified numerically identical |
 | A13 | Validation loader built but never used; no record of per-epoch validation | Read-only validation each epoch (`validation.every`); it uses a private RNG, so the training trajectory is unchanged |
 | A14 | No global seed (only Python's `random`, inside the Dataset) | `seed_everything(seed)`. Thesis weights still cannot be regenerated bit-for-bit, because the original run was unseeded and used non-deterministic cuDNN kernels |
-| A15 | Activation-map plots used `sr=22050, hop=256`, mislabelling both axes; unused, broken `time_stretch` | Fixed / removed |
+| A15 | Activation-map plots used `sr=22050, hop=256`, mislabelling both axes | Fixed |
 
 ## B. Kept by default (they affect results), with opt-in fixes
 
@@ -51,13 +50,11 @@ pre-processing) are listed separately in [PAPER_VS_CODE.md](PAPER_VS_CODE.md).
 
 Documented, no flag needed:
 
-* `stage1.lsd_alpha = 0`: the LSD loss was defined but switched off, so stage 1 is MR-STFT only.
 * Stage 1 compares against the target after an STFT→ISTFT round trip; stage 2 uses the raw target (`stage1.target_stft_roundtrip`).
 * Delay augmentation samples a maximum delay and then a delay below it (two nested uniform draws).
 * When augmentation is skipped (prob 0.2) the input is normalised to −12 dB RMS, then peak-normalised by the Dataset anyway, so the −12 dB step has no effect.
 * Clean targets and inputs are peak-normalised independently per crop.
 * Output WAVs are 16-bit PCM; after RMS matching, peaks above full scale clip (`inference.output_subtype=FLOAT` avoids this).
-* `AddFreqEncoding` (disabled) stores its fixed cosine embeddings as a trainable `nn.Parameter`.
 
 ## C. Evaluation gaps
 

@@ -62,25 +62,6 @@ class FinalBlock(nn.Module):
         return self.conv2(x)
 
 
-class AddFreqEncoding(nn.Module):
-    """Concatenate 10 cosine frequency-position channels (disabled in the thesis config).
-
-    Note: as in the original notebook the embeddings are an ``nn.Parameter`` (learnable).
-    """
-
-    def __init__(self, f_dim: int):
-        super().__init__()
-        self.f_dim = f_dim
-        n = torch.arange(start=0, end=f_dim) / (f_dim - 1)
-        emb = torch.stack([torch.cos((2**k) * torch.pi * n) for k in range(10)], dim=-1)
-        self.fembeddings = nn.Parameter(emb)
-
-    def forward(self, x: torch.Tensor) -> torch.Tensor:
-        B, T = x.shape[0], x.shape[2]
-        e = torch.broadcast_to(self.fembeddings, [B, T, self.f_dim, 10]).permute(0, 3, 1, 2)
-        return torch.cat((x, e), 1)
-
-
 class CropAddBlock(nn.Module):
     def forward(self, down_layer: torch.Tensor, x: torch.Tensor) -> torch.Tensor:
         hd = (down_layer.shape[2] - x.shape[2]) // 2
@@ -136,6 +117,8 @@ class D_Block(nn.Module):
             nn.ELU(),
         )
         self.upsampling = nn.Upsample(scale_factor=tuple(S), mode="nearest")
+        # Only applied if the upsampled skip has a different width (never with the thesis shapes),
+        # but its weights are part of every checkpoint, so it is kept.
         self.projection = _wn(
             nn.Conv2d(N0, N, kernel_size=(1, 1), stride=1, padding="same", padding_mode="reflect"), use_wn
         )
@@ -186,7 +169,7 @@ class Decoder(nn.Module):
 
 
 class Unet2d(nn.Module):
-    """Thesis defaults: depth 4, channels 16-256, 4 dense layers per block, weight norm on, no freq encoding."""
+    """Thesis defaults: depth 4, channels 16-256, 4 dense layers per block, weight norm on."""
 
     def __init__(
         self,
@@ -197,18 +180,12 @@ class Unet2d(nn.Module):
         ksize: int = 3,
         num_tfc: int = 4,
         use_weight_norm: bool = True,
-        use_freq_encoding: bool = False,
-        f_dim: int = 1025,
     ):
         super().__init__()
         self.depth = depth
         self.Ns = list(channels)
         self.Ss = [tuple(s) for s in strides]
         k = (ksize, ksize)
-        self.use_fencoding = use_freq_encoding
-        if use_freq_encoding:
-            self.freq_encoding = AddFreqEncoding(f_dim)
-            Nin = Nin + 10
         wn = use_weight_norm
         self.conv2d_1 = nn.Sequential(
             _wn(nn.Conv2d(Nin, self.Ns[0], kernel_size=k, padding="same", padding_mode="reflect"), wn), nn.ELU()
@@ -219,8 +196,6 @@ class Unet2d(nn.Module):
         self.finalblock = FinalBlock(self.Ns[0], wn)
 
     def forward(self, x: torch.Tensor) -> torch.Tensor:
-        if self.use_fencoding:
-            x = self.freq_encoding(x)
         x = self.conv2d_1(x)
         x, skips = self.encoder_s1(x)
         x = self.decoder_s1(x, skips)
@@ -235,6 +210,4 @@ def build_generator(cfg: dict | None = None) -> Unet2d:
         ksize=cfg.get("ksize", 3),
         num_tfc=cfg.get("num_tfc", 4),
         use_weight_norm=cfg.get("use_weight_norm", True),
-        use_freq_encoding=cfg.get("use_freq_encoding", False),
-        f_dim=cfg.get("f_dim", 1025),
     )

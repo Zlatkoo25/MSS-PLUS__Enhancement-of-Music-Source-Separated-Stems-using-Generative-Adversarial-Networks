@@ -17,6 +17,7 @@ done
 [ -d "$D/test/htdemucs" ] || { echo "Missing $D/test/htdemucs: run mssplus-separate --model htdemucs"; exit 1; }
 
 if [[ "${1:-}" != "--skip-train" ]]; then
+  [ -d "$D/train_expanded" ] || mssplus-expand-dataset --clean "$D/train/clean" --separated "$D/train/spleeter" --out "$D/train_expanded"
   mssplus-train --config "$CFG" --stage 1
   mssplus-train --config "$CFG" --stage 2
   CKPT="$OUT/stage2/checkpoints/last.pth"

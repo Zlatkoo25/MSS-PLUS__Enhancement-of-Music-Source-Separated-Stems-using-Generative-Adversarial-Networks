@@ -1,6 +1,6 @@
 """Two-stage training of MSS+.
 
-Stage 1: the generator alone, multi-resolution STFT loss (+ optional LSD term).
+Stage 1: the generator alone, multi-resolution STFT loss.
 Stage 2: adversarial fine-tuning with a multi-scale waveform discriminator
          (LSGAN + feature matching + 0.3 x reconstruction).
 
@@ -30,7 +30,6 @@ from .config import Config, load_config, save_config
 from .data import StemAugmentor, StemEnhancementDataset, collate_fn
 from .evaluation.metrics import si_sdr
 from .losses import (
-    LSDLoss,
     build_reconstruction_loss,
     discriminator_loss,
     feature_matching_loss,
@@ -161,7 +160,6 @@ def train_stage1(cfg: Config) -> Path:
     generator = build_generator(cfg.model.generator).to(device)
     enhancer = SpectralEnhancer(generator, cfg.audio.n_fft, cfg.audio.hop_length, device)
     recon_loss = build_reconstruction_loss(cfg.reconstruction_loss).to(device)
-    lsd_loss = LSDLoss(**s.lsd).to(device)
     opt = torch.optim.Adam(generator.parameters(), lr=s.lr, betas=tuple(s.betas))
     sched = build_scheduler(opt, s.get("lr_scheduler"))
 
@@ -180,7 +178,7 @@ def train_stage1(cfg: Config) -> Path:
     epoch = start_epoch - 1
     for epoch in range(start_epoch, s.epochs):
         t0 = time.time()
-        tot = wf_sum = lsd_sum = 0.0
+        tot = 0.0
         grad_norm = torch.tensor(0.0)
         pbar = tqdm(train_loader, desc=f"[stage1] epoch {epoch + 1}/{s.epochs}", leave=False)
         for x, y in pbar:
@@ -188,23 +186,18 @@ def train_stage1(cfg: Config) -> Path:
             length = x.shape[-1]
             y_hat = enhancer(x)
             target = enhancer.istft(enhancer.stft(y), length=length) if s.target_stft_roundtrip else y.squeeze(1)
-            wf = recon_loss(y_hat, target)
-            if s.lsd_alpha:
-                lsd = lsd_loss(y_hat, y.squeeze(1))
-            else:  # thesis: alpha = 0, so the term never affected training
-                lsd = torch.zeros((), device=device)
-            loss = wf + s.lsd_alpha * lsd
+            loss = recon_loss(y_hat, target)
 
             opt.zero_grad()
             loss.backward()
             grad_norm = nn.utils.clip_grad_norm_(generator.parameters(), max_norm=s.grad_clip)
             opt.step()
 
-            tot += loss.item(); wf_sum += wf.item(); lsd_sum += lsd.item()
+            tot += loss.item()
             pbar.set_postfix(loss=f"{loss.item():.4f}", gn=f"{float(grad_norm):.3f}")
 
         nb = len(train_loader)
-        row = {"epoch": epoch + 1, "loss": tot / nb, "recon": wf_sum / nb, "lsd": lsd_sum / nb,
+        row = {"epoch": epoch + 1, "recon": tot / nb,
                "last_grad_norm": float(grad_norm), "lr": opt.param_groups[0]["lr"],
                "seconds": round(time.time() - t0, 1)}
         if sched is not None:
@@ -262,11 +255,6 @@ def train_stage2(cfg: Config) -> Path:
         load_module_state(generator, load_checkpoint(init, device)["generator"])
         print(f"Initialised generator from {init}")
 
-    use_amp = bool(s.use_amp) and device.type == "cuda"
-    # Separate scalers for D and G (the notebook shared one; irrelevant there because AMP was off).
-    scaler_d = torch.amp.GradScaler(device.type, enabled=use_amp)
-    scaler_g = torch.amp.GradScaler(device.type, enabled=use_amp)
-    autocast = lambda: torch.amp.autocast(device_type=device.type, enabled=use_amp)
     w = s.weights
 
     history = HistoryWriter(run_dir / "history.csv")
@@ -280,38 +268,31 @@ def train_stage2(cfg: Config) -> Path:
         pbar = tqdm(train_loader, desc=f"[stage2] epoch {epoch + 1}/{s.epochs}", leave=False)
         for x, y in pbar:
             x, y = x.to(device), y.to(device)
-            with autocast():
-                y_hat = enhancer(x).unsqueeze(1)
+            y_hat = enhancer(x).unsqueeze(1)
 
             # --- discriminator (n_critic updates on the same generated batch)
             for _ in range(s.n_critic):
                 for p in discriminator.parameters():
                     p.requires_grad = True
                 opt_d.zero_grad()
-                with autocast():
-                    d_real, d_fake, _, _ = discriminator(y, y_hat.detach())
-                    d_loss, _, _ = discriminator_loss(d_real, d_fake)
-                scaler_d.scale(d_loss).backward()
-                scaler_d.unscale_(opt_d)
+                d_real, d_fake, _, _ = discriminator(y, y_hat.detach())
+                d_loss, _, _ = discriminator_loss(d_real, d_fake)
+                d_loss.backward()
                 nn.utils.clip_grad_norm_(discriminator.parameters(), s.grad_clip)
-                scaler_d.step(opt_d)
-                scaler_d.update()
+                opt_d.step()
 
             # --- generator
             for p in discriminator.parameters():
                 p.requires_grad = False
             opt_g.zero_grad()
-            with autocast():
-                _, d_fake_g, fmap_real, fmap_fake = discriminator(y, y_hat)
-                g_adv, _ = generator_adversarial_loss(d_fake_g)
-                g_recon = recon_loss(y_hat.squeeze(1), y.squeeze(1))
-                g_feat = feature_matching_loss(fmap_real, fmap_fake)
-                g_total = w.reconstruction * g_recon + w.adversarial * g_adv + w.feature * g_feat
-            scaler_g.scale(g_total).backward()
-            scaler_g.unscale_(opt_g)
+            _, d_fake_g, fmap_real, fmap_fake = discriminator(y, y_hat)
+            g_adv, _ = generator_adversarial_loss(d_fake_g)
+            g_recon = recon_loss(y_hat.squeeze(1), y.squeeze(1))
+            g_feat = feature_matching_loss(fmap_real, fmap_fake)
+            g_total = w.reconstruction * g_recon + w.adversarial * g_adv + w.feature * g_feat
+            g_total.backward()
             grad_norm = float(nn.utils.clip_grad_norm_(generator.parameters(), s.grad_clip))
-            scaler_g.step(opt_g)
-            scaler_g.update()
+            opt_g.step()
 
             for k, v in zip(sums, (g_total, g_adv, g_recon, g_feat, d_loss)):
                 sums[k] += v.item()

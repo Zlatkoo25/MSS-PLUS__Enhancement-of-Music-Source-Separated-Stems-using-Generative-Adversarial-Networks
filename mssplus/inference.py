@@ -64,8 +64,6 @@ class Enhancer:
         spec = self.stft(chunk)  # [1, F, T]
         inp = torch.cat([spec.real, spec.imag], dim=0).unsqueeze(0)  # [1, 2, F, T]
         out = self.model(inp)
-        if out.shape[2:] != spec.shape[1:]:
-            out = F.interpolate(out, size=spec.shape[1:], mode="bilinear", align_corners=False)
         return self.istft(torch.complex(out[:, 0], out[:, 1]), length=length)  # [1, L]
 
     @torch.no_grad()

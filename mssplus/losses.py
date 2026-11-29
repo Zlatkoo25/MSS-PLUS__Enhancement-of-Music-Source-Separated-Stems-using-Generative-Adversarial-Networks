@@ -3,7 +3,6 @@
 * Multi-resolution STFT loss: adapted from ParallelWaveGAN
   (https://github.com/kan-bayashi/ParallelWaveGAN, MIT licence, Yamamoto et al. ICASSP 2020).
   MSS+ uses FFT sizes 1024-8192 with Hamming windows.
-* LSD-style loss: MSE between log1p power spectrograms (single resolution).
 * Least-squares GAN losses and L1 feature matching (as in MelGAN / HiFi-GAN).
 """
 from __future__ import annotations
@@ -12,7 +11,6 @@ import torch
 import torch.nn as nn
 import torch.nn.functional as F
 
-from .audio import power_spectrogram
 
 
 def stft_magnitude(x: torch.Tensor, fft_size: int, hop_size: int, win_length: int, window: torch.Tensor) -> torch.Tensor:
@@ -83,19 +81,6 @@ class MultiResolutionSTFTLoss(nn.Module):
             sc_loss = sc_loss + sc
         n = len(self.stft_losses)
         return l1_loss / n + sc_loss / n
-
-
-class LSDLoss(nn.Module):
-    """MSE between ``log1p`` power spectrograms (thesis: n_fft=win=8192, hop=2048)."""
-
-    def __init__(self, n_fft: int = 8192, hop_length: int = 2048, win_length: int = 8192):
-        super().__init__()
-        self.n_fft, self.hop_length, self.win_length = n_fft, hop_length, win_length
-
-    def forward(self, enhanced: torch.Tensor, clean: torch.Tensor) -> torch.Tensor:
-        e = power_spectrogram(enhanced, self.n_fft, self.hop_length, self.win_length)
-        c = power_spectrogram(clean, self.n_fft, self.hop_length, self.win_length)
-        return torch.mean((torch.log1p(e) - torch.log1p(c)) ** 2)
 
 
 def generator_adversarial_loss(disc_outputs):

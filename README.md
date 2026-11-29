@@ -87,6 +87,8 @@ Step-by-step instructions are in **[docs/REPRODUCING.md](docs/REPRODUCING.md)**.
 ```bash
 mssplus-prepare  --musdb-root /data/musdb18hq --out data/musdb18hq_vocals
 mssplus-separate --musdb-root /data/musdb18hq --subset train --model spleeter --out data/musdb18hq_vocals/train/spleeter
+mssplus-expand-dataset --clean data/musdb18hq_vocals/train/clean --separated data/musdb18hq_vocals/train/spleeter \
+                 --out data/musdb18hq_vocals/train_expanded          # + ±1, ±2 semitone copies (100 -> 500 pairs)
 mssplus-train    --config configs/thesis.yaml --stage 1
 mssplus-train    --config configs/thesis.yaml --stage 2
 mssplus-evaluate --config configs/thesis.yaml --reference data/musdb18hq_vocals/test/clean \
@@ -99,7 +101,7 @@ Any config value can be overridden from the command line, e.g. `--set stage2.epo
 
 | | |
 |---|---|
-| Data | MUSDB18-HQ vocals, 44.1 kHz, mono; inputs = Spleeter 2stems estimates; evaluation on the official 50-track test set |
+| Data | MUSDB18-HQ vocals, 44.1 kHz, mono; inputs = Spleeter 2stems estimates; training set expanded offline with ±1, ±2 semitone resampled copies (100 → 500 pairs); evaluation on the official 50-track test set |
 | Input | 5 s random crops, peak-normalised; on-the-fly degradation (gain, peaking EQ, high/low-pass, short reverb, delay, Gaussian noise) |
 | Generator | 4-level U-Net on the complex STFT (n_fft 2048, hop 512); 4-layer dense blocks, ELU, weight norm; 12.2 M parameters |
 | Discriminators | 4 waveform discriminators at full rate, /4, /16 and /64 (avg-pool k=8, s=4); weight norm; 45.1 M parameters (training only) |
@@ -131,7 +133,7 @@ mssplus/
   train.py           stage 1 (generator) and stage 2 (GAN)
   inference.py       chunked enhancement of files/folders
   evaluation/        SI-SDR, SNR, LSD, LSD>11 kHz, FAD/VGGish, BSS-Eval SDR; legacy evaluator
-  tools/             MUSDB18-HQ preparation, Spleeter/Demucs/Open-Unmix separation, checkpoints, benchmark
+  tools/             MUSDB18-HQ preparation, Spleeter/Demucs/Open-Unmix separation, dataset expansion, checkpoints, benchmark
   viz.py             spectrogram / difference / activation-map plots
 notebooks/demo.ipynb inference + visualisation walkthrough
 legacy/              original thesis notebook (outputs stripped)
