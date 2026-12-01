@@ -1,0 +1,6 @@
+# Paper Table 3: "MSS+ with 3 Downsampling Layers"
+_base_: ../thesis.yaml
+output_dir: runs/ablation_depth3
+model:
+  generator:
+    depth: 3

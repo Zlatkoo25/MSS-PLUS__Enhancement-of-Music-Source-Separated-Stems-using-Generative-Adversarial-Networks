@@ -1,0 +1,44 @@
+cff-version: 1.2.0
+message: "If you use this software, please cite the paper below."
+title: "MSS+: Enhancing Lightweight Music Source Separation Outputs via GAN-Based Post-Processing"
+type: software
+version: 1.0.0
+license: MIT
+repository-code: "https://github.com/Zlatkoo25/MSS-PLUS__Enhancement-of-Music-Source-Separated-Stems-using-Generative-Adversarial-Networks"
+authors:
+  - family-names: Rahman
+    given-names: Zaid Zarifur
+    affiliation: "North South University"
+  - family-names: Mohsin
+    given-names: Jarif
+    affiliation: "North South University"
+  - family-names: Shahriar
+    given-names: Mirza Farhan
+    affiliation: "North South University"
+  - family-names: Sifat
+    given-names: Abrar Faiyaz
+    affiliation: "North South University"
+  - family-names: Khan
+    given-names: Riasat
+    affiliation: "North South University"
+preferred-citation:
+  type: article
+  title: "MSS+: Enhancing Lightweight Music Source Separation Outputs via GAN-Based Post-Processing"
+  authors:
+    - family-names: Rahman
+      given-names: Zaid Zarifur
+    - family-names: Mohsin
+      given-names: Jarif
+    - family-names: Shahriar
+      given-names: Mirza Farhan
+    - family-names: Sifat
+      given-names: Abrar Faiyaz
+    - family-names: Khan
+      given-names: Riasat
+  journal: "IEEE Access"
+  volume: 14
+  start: 77342
+  end: 77355
+  year: 2026
+  doi: "10.1109/ACCESS.2026.3695372"
+  url: "https://doi.org/10.1109/ACCESS.2026.3695372"

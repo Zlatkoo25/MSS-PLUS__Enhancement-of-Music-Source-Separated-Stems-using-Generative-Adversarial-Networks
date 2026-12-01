@@ -1,0 +1,51 @@
+[build-system]
+requires = ["setuptools>=64", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "mssplus"
+version = "1.0.0"
+description = "MSS+: enhancement of music-source-separated vocal stems with a U-Net GAN"
+readme = "README.md"
+license = { file = "LICENSE" }
+authors = [{ name = "Zaid Zarifur Rahman" }]
+requires-python = ">=3.9"
+dependencies = [
+  "torch>=2.1",
+  "torchaudio>=2.1",   # resampling only
+  "numpy>=1.23",
+  "scipy>=1.10",
+  "soundfile>=0.12",
+  "pyyaml>=6.0",
+  "tqdm>=4.60",
+]
+classifiers = [
+  "Programming Language :: Python :: 3",
+  "License :: OSI Approved :: MIT License",
+  "Topic :: Multimedia :: Sound/Audio :: Analysis",
+  "Topic :: Scientific/Engineering :: Artificial Intelligence",
+]
+
+[project.optional-dependencies]
+eval = ["torchvggish>=0.2", "resampy>=0.4"]
+bsseval = ["museval>=0.4"]
+viz = ["matplotlib>=3.7", "librosa>=0.10"]
+notebook = ["mssplus[viz]", "jupyter", "ipython"]
+dev = ["pytest>=7", "nbstripout"]
+all = ["mssplus[eval,bsseval,viz,dev]"]
+
+[project.scripts]
+mssplus-prepare = "mssplus.tools.prepare_musdb:main"
+mssplus-separate = "mssplus.tools.separate:main"
+mssplus-expand-dataset = "mssplus.tools.expand_dataset:main"
+mssplus-train = "mssplus.train:main"
+mssplus-enhance = "mssplus.inference:main"
+mssplus-evaluate = "mssplus.evaluation.evaluate:main"
+mssplus-checkpoint = "mssplus.tools.checkpoint_cli:main"
+mssplus-benchmark = "mssplus.tools.benchmark:main"
+
+[tool.setuptools.packages.find]
+include = ["mssplus*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

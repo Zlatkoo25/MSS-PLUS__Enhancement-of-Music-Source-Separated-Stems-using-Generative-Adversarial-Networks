@@ -1,0 +1,6 @@
+# Paper Table 3: "MSS+ with 3 Discriminators" (stage 2 only)
+_base_: ../thesis.yaml
+output_dir: runs/ablation_three_discriminators
+model:
+  discriminator:
+    num_scales: 3

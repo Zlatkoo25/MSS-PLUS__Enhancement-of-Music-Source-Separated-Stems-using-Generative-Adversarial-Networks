@@ -1,0 +1,18 @@
+# MSS+ with every opt-in correction from docs/KNOWN_ISSUES.md turned on.
+# Results from this config are NOT the thesis results; use it for follow-up work
+# and ablations (override single keys with `--set` to isolate each fix).
+_base_: thesis.yaml
+
+output_dir: runs/fixed
+
+data:
+  split:
+    method: files                 # official MUSDB18 train (86) / valid (14) songs, each with all its pitch copies
+
+augment:
+  filter_design: biquad           # honour the sampled Q
+  reverb: {mode: causal, resample_ir: true}
+
+inference:
+  overlap_add: hann               # windowed overlap-add, exact ISTFT length
+  normalize_input: peak           # match the training-time input scaling

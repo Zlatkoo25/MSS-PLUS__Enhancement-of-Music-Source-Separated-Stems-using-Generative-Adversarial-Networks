@@ -1,0 +1,5 @@
+# Paper Table 3: "MSS+ without Feature Matching Loss" (stage 2 only)
+_base_: ../thesis.yaml
+output_dir: runs/ablation_no_feature_matching
+stage2:
+  weights: {feature: 0.0}

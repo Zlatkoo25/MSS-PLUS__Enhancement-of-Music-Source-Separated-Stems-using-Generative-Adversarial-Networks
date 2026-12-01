@@ -1,0 +1,5 @@
+# Paper Table 3: "MSS+ without On-The-Fly Augmentation"
+_base_: ../thesis.yaml
+output_dir: runs/ablation_no_augmentation
+augment:
+  enabled: false
